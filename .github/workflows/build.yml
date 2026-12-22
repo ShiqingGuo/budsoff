@@ -1,0 +1,71 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Test
+        run: dotnet test tests/BudsOff.Tests -c Release
+      - name: Build
+        run: dotnet build src/BudsOff -c Release
+      - name: Render UI screenshots
+        shell: pwsh
+        run: |
+          $p = Start-Process src/BudsOff/bin/Release/net48/BudsOff.exe -ArgumentList '--render-ui', "$PWD/screenshots" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "render-ui exited with $($p.ExitCode)" }
+          Get-ChildItem screenshots
+          # Also print them into the log (base64), for reviewers that can read logs but not download artifacts.
+          Get-ChildItem screenshots/*.png | ForEach-Object { "SHOT $($_.Name) $([Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)))" }
+      - name: Check settings migration from the old name
+        shell: pwsh
+        run: |
+          $run = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
+          New-Item HKCU:\Software\BtAudioToggle -Force | Out-Null
+          Set-ItemProperty HKCU:\Software\BtAudioToggle LastDevice 'AC:80:0A:12:34:56'
+          Set-ItemProperty HKCU:\Software\BtAudioToggle FirstRunDone 1 -Type DWord
+          if (!(Test-Path $run)) { New-Item $run -Force | Out-Null }
+          Set-ItemProperty $run BtAudioToggle '"C:\old\BtAudioToggle.exe" --startup'
+          # An unknown command only prints the usage, after the migration has run.
+          Start-Process src/BudsOff/bin/Release/net48/BudsOff.exe -ArgumentList '--usage' -Wait
+          $new = Get-ItemProperty HKCU:\Software\BudsOff
+          if ($new.LastDevice -ne 'AC:80:0A:12:34:56' -or $new.FirstRunDone -ne 1) { throw 'settings not migrated' }
+          $r = Get-ItemProperty $run
+          if ($r.BtAudioToggle -or $r.BudsOff -notlike '*BudsOff.exe" --startup') { throw "autostart not migrated: $r" }
+          "Migrated: $($r.BudsOff)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: screenshots/
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory dist | Out-Null
+          Copy-Item src/BudsOff/bin/Release/net48/BudsOff.exe dist/
+          Copy-Item src/BudsOff/bin/Release/net48/BudsOff.exe.config dist/
+          Copy-Item README.md dist/
+          New-Item -ItemType Directory dist/font-licenses | Out-Null
+          Copy-Item src/BudsOff/Assets/Fonts/OFL-*.txt dist/font-licenses/
+          Compress-Archive -Path dist/* -DestinationPath BudsOff.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BudsOff
+          path: dist/
+      - name: Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: BudsOff.zip
