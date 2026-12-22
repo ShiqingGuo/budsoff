@@ -15,7 +15,6 @@ namespace BudsOff.UI
         private int _step;
         private readonly Func<List<BtDevice>> _devices;
         private readonly Action<BtDevice> _toggle;
-        private readonly ToolTip _tips;
         private readonly Stack _content;
         private readonly Footer _footer;
         private bool _autostart = true;
@@ -27,11 +26,10 @@ namespace BudsOff.UI
         /// <summary>The user finished or skipped the tour; the bool is the "start with Windows" choice (null if skipped).</summary>
         public event Action<bool?> Finished;
 
-        public WelcomePage(Func<List<BtDevice>> devices, Action<BtDevice> toggle, ToolTip tips)
+        public WelcomePage(Func<List<BtDevice>> devices, Action<BtDevice> toggle)
         {
             _devices = devices;
             _toggle = toggle;
-            _tips = tips;
             SurfaceColor = Theme.Colors.Surface;
             // Content scrolls; the dots and buttons stay pinned to the bottom so they are never cut off.
             _content = new Stack { Dock = DockStyle.Fill, PadTop = 16, Gap = 12, PadBottom = 8, SurfaceColor = SurfaceColor, MaxContentWidth = ContentMax };
@@ -73,7 +71,7 @@ namespace BudsOff.UI
                         { ForeColorOverride = Theme.Colors.Primary, Align = TextFormatFlags.HorizontalCenter });
                 foreach (var d in list)
                 {
-                    var card = new DeviceCard(d, _tips);
+                    var card = new DeviceCard(d);
                     card.ToggleRequested += _toggle;
                     _content.Controls.Add(card);
                 }

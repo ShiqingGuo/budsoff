@@ -197,7 +197,7 @@ namespace BudsOff.UI
             _home = new Stack { Dock = DockStyle.Fill, SurfaceColor = p.Surface, MaxContentWidth = ContentMax };
             _settings = new Stack { Dock = DockStyle.Fill, SurfaceColor = p.Surface, Visible = false, Gap = 0, MaxContentWidth = ContentMax };
             BuildSettings();
-            _welcome = new WelcomePage(() => _devices, OnToggleRequested, _tips) { Dock = DockStyle.Fill, Visible = false };
+            _welcome = new WelcomePage(() => _devices, OnToggleRequested) { Dock = DockStyle.Fill, Visible = false };
             _welcome.Finished += OnWelcomeFinished;
 
             _snackbar = new Snackbar();
@@ -238,7 +238,7 @@ namespace BudsOff.UI
                 _home.Controls.Add(_homeLabel);
                 foreach (var d in shown)
                 {
-                    var card = new DeviceCard(d, _tips);
+                    var card = new DeviceCard(d);
                     card.ToggleRequested += OnToggleRequested;
                     _cards[d.Address] = card;
                     _home.Controls.Add(card);

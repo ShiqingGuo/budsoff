@@ -65,7 +65,6 @@ namespace BudsOff.UI
                         Busy = busyAddress == d.Address,
                         IsLast = lastDevice == d.Address,
                         Enabled = busyAddress == null,
-                        ToolTipText = d.AddressText,
                     };
                     item.Click += (s, e) => DeviceClicked?.Invoke(d);
                     _menu.Items.Add(item);

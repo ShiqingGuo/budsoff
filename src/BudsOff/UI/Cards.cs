@@ -15,13 +15,12 @@ namespace BudsOff.UI
 
         public event Action<BtDevice> ToggleRequested;
 
-        public DeviceCard(BtDevice device, ToolTip tips)
+        public DeviceCard(BtDevice device)
         {
             Controls.Add(_switch);
             Controls.Add(_spinner);
             _switch.Toggled += (s, e) => ToggleRequested?.Invoke(_device);
             Update(device, false, false, true);
-            tips?.SetToolTip(this, device.AddressText);
         }
 
         public BtDevice Device => _device;
