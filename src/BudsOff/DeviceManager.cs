@@ -209,10 +209,15 @@ namespace BudsOff
             }
 
             uint flag = enable ? Native.BLUETOOTH_SERVICE_ENABLE : Native.BLUETOOTH_SERVICE_DISABLE;
-            foreach (var guid in targets)
+            var codes = BluetoothServices.SwitchAll(targets, g =>
             {
-                var g = guid;
-                int rc = Native.BluetoothSetServiceState(IntPtr.Zero, ref info, ref g, flag);
+                var copy = info; // each call runs on its own thread, so it gets its own struct
+                return Native.BluetoothSetServiceState(IntPtr.Zero, ref copy, ref g, flag);
+            });
+            for (int i = 0; i < targets.Count; i++)
+            {
+                var guid = targets[i];
+                int rc = codes[i];
                 if (rc == Native.ERROR_SUCCESS)
                 {
                     result.Changed.Add(BluetoothServices.Name(guid));

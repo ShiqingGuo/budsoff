@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 
 namespace BudsOff
 {
@@ -47,6 +48,26 @@ namespace BudsOff
         {
             var list = saved?.Where(IsAudioService).Distinct().ToList() ?? new List<Guid>();
             return list.Count > 0 ? AudioServices.Where(list.Contains).ToList() : AudioServices.ToList();
+        }
+
+        /// <summary>
+        /// Runs <paramref name="setState"/> for every service at the same time and returns the Win32 codes in the same order.
+        /// Windows takes about 3 seconds per service, whether they run together or one after another.
+        /// A call that fails for an unexpected reason is retried once on its own, in case the driver can't do them together.
+        /// </summary>
+        public static int[] SwitchAll(IReadOnlyList<Guid> services, Func<Guid, int> setState)
+        {
+            var tasks = services
+                .Select(g => Task.Factory.StartNew(() => setState(g), TaskCreationOptions.LongRunning))
+                .ToArray();
+            var codes = Task.WhenAll(tasks).GetAwaiter().GetResult();
+            for (int i = 0; i < codes.Length; i++)
+            {
+                if (codes[i] != Native.ERROR_SUCCESS && codes[i] != Native.ERROR_SERVICE_DOES_NOT_EXIST &&
+                    codes[i] != Native.ERROR_ACCESS_DENIED)
+                    codes[i] = setState(services[i]);
+            }
+            return codes;
         }
 
         public static string Name(Guid g)
